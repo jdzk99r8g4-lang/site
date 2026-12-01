@@ -1,24 +1,54 @@
-# TrendBasket — bot de trading suivi de tendance pour MetaTrader 5
+# Bots de trading pour MetaTrader 5
 
-Bot de trading automatisé (Expert Advisor MQL5) sur panier multi-instruments,
-accompagné d'un harness de recherche Python pour le valider **avant** de le
-mettre en démo.
+Deux stratégies automatisées (Expert Advisors MQL5), chacune avec son moteur de
+backtest Python pour la valider **avant** de la mettre en démo.
+
+| | **TrendBasket** | **IntradayRange** |
+|---|---|---|
+| Horizon | ~12 jours de détention | ~23 min, plat chaque soir |
+| Fréquence | ~5 trades/mois | ~2 trades/jour |
+| Instruments | panier (or, argent, BTC, ETH) | XAUUSD seul |
+| Sortie | canal inverse + stop ATR suiveur | objectif de gain fixe + stop |
+| Swap / gap week-end | subis | **aucun** (plat le soir) |
+| Temps pour conclure | ~10 mois | **~2 mois** |
+| Base empirique | documentée (momentum temporel) | faible, assumé |
 
 ```
 trading-bot/
-├── mql5/Experts/TrendBasket.mq5   L'EA (à compiler dans MetaEditor)
+├── mql5/Experts/
+│   ├── TrendBasket.mq5        EA suivi de tendance, panier multi-instruments
+│   └── IntradayRange.mq5      EA intraday, cassure de range d'ouverture
 ├── research/
-│   ├── tbcore.py                  Moteur de backtest (même logique que l'EA)
-│   ├── tbdata.py                  Chargement CSV MT5 + données synthétiques
-│   ├── backtest.py                CLI : corrélations, coûts, balayage, walk-forward
-│   ├── test_engine.py             Tests de validation du moteur (34 vérifications)
-│   ├── test_parity.py             Vérifie que l'EA et le harness ont les mêmes défauts
+│   ├── tbcore.py              Moteur de backtest tendance
+│   ├── tborb.py               Moteur de backtest intraday
+│   ├── tbdata.py              Chargement CSV MT5 + données synthétiques
+│   ├── backtest.py            CLI tendance : corrélations, coûts, balayage, walk-forward
+│   ├── orb_backtest.py        CLI intraday : balayage d'objectif, balayage de sessions
+│   ├── test_engine.py         Validation du moteur tendance (34 vérifications)
+│   ├── test_orb.py            Validation du moteur intraday (19 vérifications)
+│   ├── test_parity.py         Vérifie que l'EA et le harness ont les mêmes défauts
 │   └── requirements.txt
 └── docs/
-    ├── STRATEGY.md                Spécification complète et justification
-    ├── VALIDATION.md              Protocole de test, étape par étape
-    └── FINDINGS.md                Défauts réels trouvés pendant la validation
+    ├── STRATEGY.md            Spécification de la stratégie de tendance
+    ├── INTRADAY.md            Spécification de la stratégie intraday + son arithmétique
+    ├── VALIDATION.md          Protocole de test de la stratégie de tendance
+    └── FINDINGS.md            Défauts réels trouvés pendant la validation
 ```
+
+## Par où commencer
+
+**Si tu veux beaucoup de trades et une réponse rapide** → la stratégie intraday,
+[docs/INTRADAY.md](docs/INTRADAY.md). Commence par sa section 1 : l'arithmétique
+du spread y décide de tout, et elle explique pourquoi des trades « de quelques
+minutes » ne sont pas viables alors qu'un objectif de 5 $ sur l'or l'est.
+
+**Si tu veux la stratégie qui a la meilleure base empirique** → le suivi de
+tendance, [docs/STRATEGY.md](docs/STRATEGY.md) puis
+[docs/VALIDATION.md](docs/VALIDATION.md).
+
+---
+
+# TrendBasket — suivi de tendance sur panier
 
 ---
 
@@ -41,11 +71,11 @@ s'il en gagnera. Voici précisément ce qui est démontré et ce qui ne l'est pa
 | La stratégie est rentable sur l'or, l'argent, BTC, ETH | **NON MESURÉ** — données de marché inaccessibles depuis cette session |
 | L'edge du suivi de tendance existe encore aujourd'hui | **Inconnaissable** — par personne |
 
-`research/test_engine.py` : **34/34 vérifications passées.** Elles valident le
-moteur, pas la rentabilité. Les défauts qu'elles ont trouvés — dont un stop
-mesuré sur la mauvaise unité de temps et un biais qui faisait gagner la
-stratégie sur une martingale — sont documentés dans
-[docs/FINDINGS.md](docs/FINDINGS.md).
+`research/test_engine.py` : **34/34 vérifications passées.**
+`research/test_orb.py` : **19/19.** Elles valident les moteurs, pas la
+rentabilité. Les défauts qu'elles ont trouvés — dont un stop mesuré sur la
+mauvaise unité de temps et un biais qui faisait gagner la stratégie sur une
+martingale — sont documentés dans [docs/FINDINGS.md](docs/FINDINGS.md).
 
 ---
 

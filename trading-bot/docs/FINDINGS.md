@@ -136,7 +136,41 @@ démarrer de la même façon.
 
 ---
 
-## 5. Ce que la validation n'a PAS pu établir
+## 5. Le moteur intraday était quadratique
+
+**Sévérité : inutilisable sur données réelles.**
+
+Dans la première version de `tborb.py`, le range d'ouverture était recalculé
+**à l'intérieur de la boucle principale**, par un masque sur toute la série à
+chaque bougie. Coût total en O(n²).
+
+Sur les bougies H4 du moteur de tendance, personne ne l'aurait vu. Sur un an de
+bougies M1 — ~370 000 barres, ce dont la stratégie intraday a besoin — ça
+représentait de l'ordre de 10¹¹ opérations : le backtest n'aurait jamais fini.
+
+**Correctif** : les ranges sont précalculés une fois, par `groupby` sur le jour.
+La boucle principale est redevenue O(n).
+
+---
+
+## 6. Mon propre vérificateur statique criait faux
+
+**Sévérité : faible, mais corrosive.**
+
+Le script qui contrôle les chaînes de format de l'EA signalait deux appels
+`StringFormat` comme mal appariés. Vérification à la main : les deux étaient
+corrects. Le bug était dans le vérificateur, qui découpait mal les **littéraux
+adjacents** (deux chaînes côte à côte, concaténées implicitement par le
+compilateur) et décalait donc son comptage d'arguments.
+
+Consigné ici parce qu'un outil de contrôle qui produit des faux positifs est
+pire qu'aucun outil : on apprend à ignorer ses alertes, et le jour où il a
+raison on passe à côté. Le découpage d'arguments a été réécrit pour traiter les
+chaînes comme atomiques.
+
+---
+
+## 7. Ce que la validation n'a PAS pu établir
 
 Pour être complet sur ce qui reste ouvert :
 
@@ -147,6 +181,8 @@ Pour être complet sur ce qui reste ouvert :
 | Rentabilité sur l'or, l'argent, BTC, ETH | **Non mesurée.** Aucune donnée de marché accessible depuis la session (politique réseau). C'est ce que tu mesures aux étapes 4 à 7 de VALIDATION.md, avec les données de ton broker — qui sont de toute façon la meilleure source. |
 | Corrélations réelles du panier | **Non mesurées.** Les chiffres cités (or/argent 0,7–0,8 ; BTC/ETH >0,8) viennent de ma connaissance générale et sont approximatifs. `--correlations` les mesure sur tes données. |
 | Swaps réels du broker | **Inconnus.** Déterminants pour la crypto. `--cost-sensitivity` donne le seuil ; les spécifications du symbole donnent le taux. |
+| Avantage réel de la stratégie intraday à ~23 min | **Aucune base empirique.** La recherche sur le momentum porte sur des horizons de plusieurs semaines. `IntradayRange.mq5` est un programme testable, pas un avantage démontré. Voir INTRADAY.md §2. |
+| Spread réel de ton broker sur XAUUSD | **Inconnu, et c'est le chiffre le plus important de la stratégie intraday** : tout l'edge requis en découle. Les démos affichent souvent des spreads plus serrés que le réel. |
 
 ---
 
