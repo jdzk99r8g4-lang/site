@@ -24,6 +24,7 @@ trading-bot/
 │   ├── tbdata.py              Chargement CSV MT5 + données synthétiques
 │   ├── backtest.py            CLI tendance : corrélations, coûts, balayage, walk-forward
 │   ├── orb_backtest.py        CLI intraday : balayage d'objectif, balayage de sessions
+│   ├── eval_demo.py           Juge la demo contre le critere pre-enregistre
 │   ├── test_engine.py         Validation du moteur tendance (34 vérifications)
 │   ├── test_orb.py            Validation du moteur intraday (19 vérifications)
 │   ├── test_parity.py         Vérifie que l'EA et le harness ont les mêmes défauts
@@ -32,6 +33,7 @@ trading-bot/
     ├── STRATEGY.md            Spécification de la stratégie de tendance
     ├── INTRADAY.md            Spécification de la stratégie intraday + son arithmétique
     ├── VALIDATION.md          Protocole de test de la stratégie de tendance
+    ├── PREREG_DEMO.md         Lancement de la démo + critère figé d'avance
     └── FINDINGS.md            Défauts réels trouvés pendant la validation
 ```
 
