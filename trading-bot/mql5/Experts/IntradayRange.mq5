@@ -40,16 +40,29 @@ input string  InpFlatAtTime      = "21:00"; // Tout fermer a cette heure (plat l
 
 //--- Objectif et stop -------------------------------------------------
 input group "=== Objectif et stop ==="
-input bool    InpTargetInMoney   = true;    // true: objectif en devise du compte ; false: en prix
-input double  InpTargetMoney     = 5.0;     // Objectif par trade (devise du compte)
-input double  InpTargetPrice     = 5.0;     // Objectif par trade (unites de prix)
+// Defauts REGLES SUR DONNEES REELLES (export MT5 XAUUSD M1, aout-dec 2026,
+// 99 939 bougies, spread median mesure 0,16 $). Voir docs/INTRADAY.md section 6.
+//
+// Le mode PRIX est le defaut : il est invariant a la taille de position, alors
+// qu'un objectif en argent retrecit le mouvement requis quand le volume monte,
+// et detruit le rapport objectif/spread.
+//
+// Objectif 3,00 $ : choisi au CENTRE de la zone positive mesuree (2 $ a 8 $),
+// pas sur son maximum. Prendre le maximum d'un balayage, c'est choisir le
+// bruit le plus flatteur. A 3 $, la detention mediane mesuree est de 7 min.
+input bool    InpTargetInMoney   = false;   // true: objectif en devise du compte ; false: en prix
+input double  InpTargetMoney     = 3.0;     // Objectif par trade (devise du compte)
+input double  InpTargetPrice     = 3.0;     // Objectif par trade (unites de prix)
 input double  InpStopMult        = 1.0;     // Stop = mult x objectif (1.0 = symetrique)
-input int     InpMaxHoldMinutes  = 180;     // Fermeture d'office passe ce delai
+input int     InpMaxHoldMinutes  = 90;      // Fermeture d'office passe ce delai
 
 //--- Garde-fous de cout -----------------------------------------------
 input group "=== Garde-fous de cout ==="
 input double  InpMinTargetSpreadMult = 6.0; // Refus si objectif < mult x spread
-input double  InpMaxSpreadAbs        = 0.0; // Refus si spread > cette valeur (0 = inactif)
+// Mesure sur l'export reel : spread median 0,16 $, p90 0,29 $, p99 0,46 $,
+// max 2,61 $. Un plafond a 0,60 $ laisse donc passer plus de 99% des bougies
+// tout en bloquant les pics, ou le rapport objectif/spread s'effondre.
+input double  InpMaxSpreadAbs        = 0.60; // Refus si spread > cette valeur (0 = inactif)
 
 //--- Taille et limites ------------------------------------------------
 input group "=== Taille et limites ==="

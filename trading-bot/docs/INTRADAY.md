@@ -238,3 +238,124 @@ spreads plus serrés et une exécution plus favorable que le réel. Comme toute
 l'arithmétique dépend du rapport objectif/spread, un spread réel deux fois plus
 large double l'edge requis. Un bon résultat en démo doit être reconfirmé sur un
 compte réel en volume minimum avant toute montée en taille.
+
+---
+
+## 6. Résultats sur données réelles (2026-12-02)
+
+Première confrontation à de vraies données : export MT5 `XAUUSD` M1, serveur
+MetaQuotes-Demo, **99 939 bougies du 18/08/2026 au 02/12/2026** (77 jours de
+cotation). Colonne spread présente.
+
+### 6.1 Le spread réel — mes hypothèses étaient trop pessimistes
+
+| | Mesure |
+|---|---|
+| Spread médian | **0,16 $** |
+| Moyenne | 0,185 $ |
+| p10 / p90 | 0,10 / 0,29 $ |
+| p99 / max | 0,46 / 2,61 $ |
+| Volatilité annualisée (M1) | 28,9 % |
+
+Je supposais 0,30 à 0,60 $ en section 1. **C'est 2 à 4 fois trop pessimiste**,
+et ça change la conclusion : l'arithmétique recalculée sur le spread réel donne
+
+| Objectif | × spread | Edge requis | Durée estimée |
+|---|---|---|---|
+| 0,50 $ | 3,1 | 16,0 pt | < 1 min |
+| 1,00 $ | 6,2 | 8,0 pt | < 1 min |
+| 2,00 $ | 12,5 | 4,0 pt | ~1 min |
+| 3,00 $ | 18,8 | **2,7 pt** | ~3 min |
+| 5,00 $ | 31,2 | 1,6 pt | ~9 min |
+
+Autrement dit, **du scalping à l'échelle de la minute est arithmétiquement
+viable sur cet instrument**, contrairement à ce que j'écrivais en section 1 sur
+la base d'un spread supposé. La section 1 garde sa logique ; ses chiffres
+absolus sont à lire avec le spread réel.
+
+### 6.2 Backtest de la stratégie sur ces données
+
+`tborb`, sessions 08:00 et 13:30, range 15 min, stop symétrique, spread réel :
+
+| Objectif | Trades | /jour | Réussite | Seuil hasard | Durée | R moyen | IC 95 % |
+|---|---|---|---|---|---|---|---|
+| 1 $ | 152 | 2,00 | 38,8 % | 42,0 % | 1 min | −0,224 | [−0,379 ; −0,068] |
+| 2 $ | 152 | 2,00 | 53,3 % | 46,0 % | 3 min | +0,066 | [−0,093 ; +0,225] |
+| **3 $** | 152 | 2,00 | **61,2 %** | 47,3 % | **7 min** | **+0,224** | [+0,068 ; +0,379] |
+| 5 $ | 152 | 2,00 | 59,9 % | 48,4 % | 17 min | +0,197 | [+0,041 ; +0,354] |
+| 8 $ | 152 | 2,00 | 52,6 % | 49,0 % | 40 min | +0,042 | [−0,116 ; +0,201] |
+
+Zone positive de 2 à 8 $, maximum à 3–5 $. Les défauts de l'EA sont réglés à
+**3,00 $**, au centre de cette zone et non sur son maximum.
+
+### 6.3 Les trois tests qui cherchaient à détruire ce résultat
+
+**Direction** — l'explication « c'est juste le marché baissier » (l'or a perdu
+16,4 % sur la période) ne tient pas :
+
+| | n | Réussite | R moyen | IC 95 % |
+|---|---|---|---|---|
+| LONG | 70 | 60,0 % | +0,200 | [−0,031 ; +0,431] |
+| SHORT | 82 | 62,2 % | +0,244 | [+0,033 ; +0,455] |
+
+Les achats font presque aussi bien que les ventes.
+
+**Stabilité mensuelle** — même signe partout, mais en déclin : +0,33 (août),
++0,27 (sept.), +0,23 (oct.), +0,10 (nov.). Aucun mois significatif seul.
+
+**Placebo — le test le plus parlant.** Mêmes règles à des heures sans
+signification :
+
+| Heures | n | Réussite | R moyen |
+|---|---|---|---|
+| 03:00 + 05:00 | 150 | 44,0 % | −0,120 |
+| 10:00 + 16:00 | 151 | 45,7 % | −0,086 |
+| 18:00 + 19:00 | 150 | 46,7 % | −0,067 |
+| 02:00 + 20:00 | 145 | 47,6 % | −0,050 |
+
+Le R attendu sans aucun avantage vaut **−0,053**. Les quatre placebos tombent
+donc sur « zéro edge moins le coût », alors que Londres et New York sortent à
++0,21 et +0,24. Dans cette fenêtre, l'heure de session porte quelque chose —
+et au passage, ces placebos confirment que le moteur facture correctement.
+
+### 6.4 Pourquoi ça ne constitue PAS une preuve
+
+**Une campagne de tests indépendante, sur 10 ans de données M1, conclut
+l'inverse.** Ses résultats, sur la même famille de stratégies :
+
+| Stratégie | Données | Trades | R moyen |
+|---|---|---|---|
+| Cassure de range de session (EA v1) | 2015 → 2025.09 | 2 371 | **+0,002** |
+| Cassure range asiatique | 2015 → 2025 | 1 568 | −0,05 |
+| idem, **sans aucun frais** | 2015 → 2025 | 1 568 | +0,04 |
+| EA v2 (ATR, EMA H1, corps, stop milieu) | 2015 → 2025.09 | 1 538 | −0,01 |
+| Optimisation 2016–2020 → hors éch. 2021–2025 | | 765 | +0,03 |
+| TrendBasket sur l'or seul | 2016 → 2025.09 | 108 | +0,02 |
+
+Lecture décisive : **sans frais, ces règles valent zéro.** Le problème n'est
+donc pas le coût — que la section 6.1 vient d'alléger — mais **l'absence de
+signal**. Et cette même campagne note que les variantes de cassure sont
+« souvent positives sur la période récente, mais sur 40 à 110 trades seulement,
+et jamais sur les 10 années précédentes ».
+
+Mes 152 trades d'août à décembre 2026 **tombent dans cette même fenêtre
+récente**. Je reproduis donc son résultat récent avec un moteur indépendant, je
+ne contredis pas son verdict sur 10 ans.
+
+### 6.5 Conclusion honnête
+
+Deux lectures possibles, et **152 trades ne permettent pas de trancher** :
+
+1. **Changement de régime** — quelque chose a changé sur l'or récemment, et
+   l'avantage de cassure existe maintenant. Appuyé par : deux jeux de données
+   indépendants positifs sur la période récente, le test placebo franchi, un
+   signe stable sur 5 mois, et des achats aussi bons que les ventes.
+2. **Fenêtre chanceuse** — 10 ans disent qu'il n'y a rien. Appuyé par : 2 371
+   trades à +0,002 R, un résultat nul même sans frais, et un R qui décline mois
+   après mois dans mon propre échantillon.
+
+**Ce n'est donc pas un avantage validé, c'est une hypothèse à tester en avant.**
+C'est exactement ce à quoi sert la démo : à 2 trades/jour, 100 trades prennent
+~2 mois. Le critère est fixé d'avance — **le taux de réussite doit rester
+au-dessus du seuil du hasard (47,3 % à 3 $), avec un intervalle de confiance
+qui exclut ce seuil.** S'il repasse en dessous, la lecture n° 2 était la bonne.
