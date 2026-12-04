@@ -28,6 +28,8 @@ trading-bot/
 │   ├── classics.py            Moteur des 5 strategies classiques
 │   ├── run_classics.py        Lance les 15 tests pre-enregistres
 │   ├── test_classics.py       Validation de ce moteur (33 verifications)
+│   ├── prepare_data.py        A lancer EN LOCAL sur les gros jeux Kaggle/HistData
+│   ├── test_loaders.py        Validation des chargeurs (25 verifications)
 │   ├── test_engine.py         Validation du moteur tendance (34 vérifications)
 │   ├── test_orb.py            Validation du moteur intraday (19 vérifications)
 │   ├── test_parity.py         Vérifie que l'EA et le harness ont les mêmes défauts
@@ -39,6 +41,8 @@ trading-bot/
     ├── PREREG_DEMO.md         Lancement de la démo + critère figé d'avance
     ├── PREREG_CLASSIQUES.md   Règles des 5 stratégies classiques, figées avant calcul
     ├── RESULTATS_CLASSIQUES.md Résultats : 0 réussite sur 15 tests
+    ├── OUVERTURE_LONDRES.md   Hypothèse « mouvement à l'ouverture de Londres » : non soutenue
+    ├── DONNEES_LONGUES.md     Comment amener les 10 ans de données Kaggle
     └── FINDINGS.md            Défauts réels trouvés pendant la validation
 ```
 

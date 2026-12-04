@@ -258,3 +258,142 @@ def effective_bets(corr: pd.DataFrame) -> float:
     eig = np.clip(eig, 0.0, None)
     denom = float((eig ** 2).sum())
     return float(eig.sum() ** 2 / denom) if denom > 1e-12 else float(len(corr))
+
+
+# ---------------------------------------------------------------------------
+# Chargeurs pour les jeux de donnees longs (Kaggle, HistData)
+#
+# Formats repris des scripts kload.py / hload.py de l'archive de l'utilisateur.
+# ATTENTION : ni l'un ni l'autre ne fournit de colonne spread. Les tests sur ces
+# donnees doivent donc utiliser un modele de cout (voir classics.cost_bp /
+# cost_abs, cale sur celui de SPEC.md : 1 pb + 0,10 $ par aller-retour).
+# ---------------------------------------------------------------------------
+
+
+def load_kaggle_csv(path: str) -> pd.DataFrame:
+    """Charge le jeu Kaggle « xauusd-gold-price-historical-data » (M1).
+
+    Format attendu : separateur ';', colonnes Date;Open;High;Low;Close;Volume,
+    date au format '%Y.%m.%d %H:%M'. Les fichiers .gz sont acceptes.
+
+    Le format est sniffe plutot que suppose : les jeux Kaggle changent de
+    separateur et de format de date d'une revision a l'autre.
+    """
+    comp = "gzip" if path.endswith(".gz") else None
+    last = None
+    for sep in (";", ",", "\t"):
+        try:
+            df = pd.read_csv(path, sep=sep, compression=comp, dtype=str, engine="python",
+                             nrows=5)
+            if df.shape[1] >= 5:
+                break
+        except Exception as e:
+            last = e
+    else:
+        raise ValueError(f"{path}: separateur non reconnu ({last})")
+
+    df = pd.read_csv(path, sep=sep, compression=comp, dtype=str, engine="python")
+    df.columns = [str(c).strip().lower() for c in df.columns]
+
+    # Ordre important. "date" + "time" separes (format Kaggle/MT) d'abord ;
+    # sinon une colonne unique portant l'horodatage complet, ce qui couvre les
+    # fichiers produits par prepare_data.py, dont l'index s'appelle "time".
+    if "date" in df.columns:
+        tcol = df["date"].str.strip()
+        if "time" in df.columns:
+            tcol = tcol + " " + df["time"].str.strip()
+    elif {"d", "t"} <= set(df.columns):
+        tcol = df["d"].str.strip() + " " + df["t"].str.strip()
+    else:
+        single = next((c for c in ("datetime", "timestamp", "time") if c in df.columns), None)
+        if single is None:
+            raise ValueError(f"{path}: aucune colonne de date reconnue ({list(df.columns)})")
+        tcol = df[single].str.strip()
+
+    ts = pd.to_datetime(tcol, format="%Y.%m.%d %H:%M", errors="coerce")
+    if ts.isna().mean() > 0.5:
+        ts = pd.to_datetime(tcol.str.replace(".", "-", regex=False), errors="coerce")
+    if ts.isna().mean() > 0.5:
+        raise ValueError(f"{path}: dates illisibles (exemple : {tcol.iloc[0]!r})")
+
+    out = pd.DataFrame(index=pd.DatetimeIndex(ts, name="time"))
+    for c in ("open", "high", "low", "close"):
+        if c not in df.columns:
+            raise ValueError(f"{path}: colonne '{c}' absente ({list(df.columns)})")
+        out[c] = pd.to_numeric(df[c], errors="coerce").to_numpy()
+
+    out = out[~out.index.isna()].dropna(subset=["open", "high", "low", "close"])
+    out = out[~out.index.duplicated(keep="last")].sort_index()
+    _assert_ohlc(out, path)
+    return out
+
+
+def load_histdata_glob(pattern: str) -> pd.DataFrame:
+    """Charge les fichiers HistData format MT (DAT_MT_XAUUSD_M1_*.csv).
+
+    Sans en-tete : date,heure,open,high,low,close,volume.
+    ATTENTION : SPEC.md indique que HistData est en « heure serveur moins 7 h ».
+    Ce chargeur ne corrige AUCUN decalage : a faire explicitement par l'appelant,
+    sinon les tests par heure de session sont faux.
+    """
+    import glob as _glob
+    files = sorted(_glob.glob(pattern))
+    if not files:
+        raise FileNotFoundError(f"aucun fichier pour le motif {pattern!r}")
+    parts = []
+    for f in files:
+        comp = "gzip" if f.endswith(".gz") else None
+        parts.append(pd.read_csv(f, header=None, compression=comp,
+                                 names=["d", "t", "open", "high", "low", "close", "v"]))
+    df = pd.concat(parts, ignore_index=True)
+    ts = pd.to_datetime(df["d"].astype(str) + " " + df["t"].astype(str),
+                        format="%Y.%m.%d %H:%M", errors="coerce")
+    out = df[["open", "high", "low", "close"]].astype(float)
+    out.index = pd.DatetimeIndex(ts, name="time")
+    out = out[~out.index.isna()]
+    out = out[~out.index.duplicated(keep="last")].sort_index()
+    _assert_ohlc(out, pattern)
+    return out
+
+
+def _assert_ohlc(df: pd.DataFrame, src: str) -> None:
+    """Refuse des bougies incoherentes : elles faussent un backtest en silence."""
+    if len(df) == 0:
+        raise ValueError(f"{src}: aucune bougie exploitable.")
+    bad = ((df["high"] < df["low"]) | (df["high"] < df["open"]) | (df["high"] < df["close"])
+           | (df["low"] > df["open"]) | (df["low"] > df["close"]))
+    if bad.any():
+        raise ValueError(f"{src}: {int(bad.sum())} bougies OHLC incoherentes.")
+
+
+def data_report(df: pd.DataFrame, name: str = "") -> str:
+    """Rapport de qualite : trous, jours manquants, doublons. A lire AVANT de tester."""
+    lines = [f"=== {name or 'donnees'} ==="]
+    lines.append(f"bougies            : {len(df):,}")
+    lines.append(f"periode            : {df.index[0]} -> {df.index[-1]}")
+    lines.append(f"jours avec donnees : {df.index.normalize().nunique():,}")
+    span_days = (df.index[-1] - df.index[0]).days
+    lines.append(f"jours calendaires  : {span_days:,}")
+
+    step = pd.Series(df.index).diff().dropna()
+    med = step.median()
+    lines.append(f"pas median         : {med}")
+    # Trous : ecarts de plus de 4 h hors week-end
+    gaps = step[step > pd.Timedelta("4h")]
+    big = gaps[gaps > pd.Timedelta("36h")]
+    lines.append(f"trous > 4 h        : {len(gaps):,}")
+    lines.append(f"trous > 36 h       : {len(big):,}  (au-dela d'un week-end)")
+    if len(big):
+        top = gaps.nlargest(5)
+        lines.append("  5 plus longs :")
+        for i, g in top.items():
+            lines.append(f"    {df.index[i - 1]} -> {df.index[i]}  ({g})")
+    # mois incomplets
+    per = df.index.to_period("M")
+    cnt = pd.Series(1, index=per).groupby(level=0).sum()
+    med_m = cnt.median()
+    thin = cnt[cnt < 0.5 * med_m]
+    lines.append(f"mois a moins de 50 % du volume median : {len(thin)}")
+    for m, v in thin.items():
+        lines.append(f"    {m} : {v:,} bougies (median {med_m:,.0f})")
+    return "\n".join(lines)

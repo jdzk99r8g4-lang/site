@@ -188,7 +188,7 @@ class CTrade:
     exit_time: pd.Timestamp
     entry_price: float
     exit_price: float
-    spread: float
+    spread: float      # cout total de l'aller-retour, en unites de prix
     bars: int
 
     @property
@@ -203,18 +203,38 @@ class CTrade:
 
 def extract_trades(df: pd.DataFrame, desired: pd.Series,
                    spread_mult: float = 1.0,
-                   default_spread: float = 0.16) -> List[CTrade]:
+                   default_spread: float = 0.16,
+                   cost_mode: str = "spread",
+                   cost_bp: float = 1.0,
+                   cost_abs: float = 0.10) -> List[CTrade]:
     """Transforme une suite de positions voulues en trades executes.
 
     La position voulue a la cloture de i est prise a l'OUVERTURE de i+1 ; la
     sortie se fait a l'ouverture de j+1, ou j est la premiere bougie dont la
     position voulue differe. Aucun prix futur n'est utilise pour decider.
+
+    Deux modeles de cout :
+      cost_mode="spread" : utilise la colonne spread du CSV (export MT5).
+      cost_mode="model"  : cout_bp points de base du prix + cout_abs en devise.
+                           C'est le modele de SPEC.md (1 pb + 0,10 $), le seul
+                           possible sur Kaggle et HistData, qui ne fournissent
+                           PAS de spread. Sa partie proportionnelle est
+                           indispensable : un cout fixe en dollars pese deux
+                           fois plus lourd sur un or a 1 100 $ (2015) que sur un
+                           or a 4 000 $ (2026).
     """
+    if cost_mode not in ("spread", "model"):
+        raise ValueError(f"cost_mode inconnu : {cost_mode!r}")
+
     d = desired.fillna(0.0).to_numpy()
     o = df["open"].to_numpy(float)
-    sp = (df["spread"].to_numpy(float) if "spread" in df.columns
-          else np.full(len(df), default_spread))
-    sp = np.where(np.isnan(sp), default_spread, sp) * spread_mult
+    if cost_mode == "model":
+        sp = (cost_bp / 1e4) * o + cost_abs
+    else:
+        sp = (df["spread"].to_numpy(float) if "spread" in df.columns
+              else np.full(len(df), default_spread))
+        sp = np.where(np.isnan(sp), default_spread, sp)
+    sp = sp * spread_mult
     idx = df.index
     n = len(df)
 
